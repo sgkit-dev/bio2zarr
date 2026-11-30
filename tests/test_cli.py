@@ -80,6 +80,7 @@ DEFAULT_TSKIT_CONVERT_ARGS = dict(
     samples_chunk_size=None,
     show_progress=True,
     worker_processes=core.DEFAULT_WORKER_PROCESSES,
+    max_memory=None,
     zarr_format=None,
 )
 
@@ -88,6 +89,7 @@ DEFAULT_PLINK_CONVERT_ARGS = dict(
     samples_chunk_size=None,
     show_progress=True,
     worker_processes=core.DEFAULT_WORKER_PROCESSES,
+    max_memory=None,
     zarr_format=None,
 )
 
@@ -1346,6 +1348,12 @@ def test_conversion_memory_budget(tmp_path, command, input_path):
     )
     assert result.exit_code != 0
     assert "Failed to parse" in str(result.exception)
+    tiny = runner.invoke(
+        command, ["convert", input_path, str(tmp_path / "small"), "-M", "1B"]
+    )
+    assert tiny.exit_code != 0
+    assert isinstance(tiny.exception, ValueError)
+    assert "memory" in str(tiny.exception).lower()
 
 
 @pytest.mark.parametrize(
