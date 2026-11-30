@@ -942,11 +942,12 @@ class IntermediateColumnarFormat(vcz.Source):
                 and (self.path / "wip" / "metadata.json").is_file()
             ):
                 message += (
-                    " Complete the dexplode-partition tasks and run "
-                    "vcf2zarr dexplode-finalise."
+                    " If a distributed explode is in progress, complete all "
+                    "dexplode-partition tasks and run vcf2zarr dexplode-finalise. "
+                    "Otherwise, rerun vcf2zarr explode into a new output directory."
                 )
             else:
-                message += " Run vcf2zarr explode to create a complete ICF directory."
+                message += " Run vcf2zarr explode into a new output directory."
             raise IcfMissingFileError(error.errno, message, error.filename) from error
         self.compressor = numcodecs.get_codec(self.metadata.compressor)
         self.fields = {}

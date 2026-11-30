@@ -13,6 +13,9 @@
 
 *Bug fixes*
 
+- Report missing metadata or headers when opening an incomplete ICF directory
+  and explain how to finish a distributed conversion or rerun the conversion (#95).
+
 - Fix conversion of VCFs with an INFO or FORMAT field that has the same name
   as a fixed column, such as FORMAT/ID in GWAS-VCF files (#345).
 

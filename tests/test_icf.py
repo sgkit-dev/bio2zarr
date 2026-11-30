@@ -20,16 +20,17 @@ pytestmark = pytest.mark.skipif(
 def test_missing_icf_files(tmp_path, state):
     path = tmp_path / "test.icf"
     inputs = ["tests/data/vcf/sample.vcf.gz"]
+    rerun = "vcf2zarr explode into a new output directory"
     if state == "in_progress":
         vcf_mod.explode_init(path, inputs, worker_processes=0)
         missing, action = "metadata.json", "dexplode-finalise"
     elif state == "missing_header":
         vcf_mod.explode(path, inputs, worker_processes=0)
         (path / "header.txt").unlink()
-        missing, action = "header.txt", "vcf2zarr explode"
+        missing, action = "header.txt", rerun
     else:
         path.mkdir()
-        missing, action = "metadata.json", "vcf2zarr explode"
+        missing, action = "metadata.json", rerun
 
     with pytest.raises(FileNotFoundError) as error:
         vcf_mod.IntermediateColumnarFormat(path)
@@ -40,6 +41,8 @@ def test_missing_icf_files(tmp_path, state):
     assert isinstance(error.value.__cause__, FileNotFoundError)
 
     if state == "in_progress":
+        assert "If a distributed explode is in progress" in str(error.value)
+        assert f"rerun {rerun}" in str(error.value)
         with pytest.raises(vcf_mod.IcfMissingFileError, match="dexplode-finalise"):
             vcf_mod.inspect(path)
 
