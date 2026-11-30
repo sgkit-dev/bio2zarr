@@ -2,6 +2,9 @@
 
 *New features*
 
+- Expose the encoder's `--max-memory` option in `plink2zarr convert` and
+  `tskit2zarr convert` (#410).
+
 - Add a ``force`` argument to the ``convert()`` functions in the Python API
   (``vcf``, ``plink``, ``tskit`` and ``bgen``) and to ``vcf.encode()`` to
   overwrite existing output, like the ``--force`` CLI option (#415).

@@ -1313,6 +1313,42 @@ class TestPlinkEndToEnd:
 
 
 @pytest.mark.parametrize(
+    ("command", "input_path"),
+    [
+        (cli.plink2zarr_main, "tests/data/plink/example"),
+        (cli.tskit2zarr_main, "tests/data/tskit/example.trees"),
+    ],
+)
+def test_conversion_memory_budget(tmp_path, command, input_path):
+    runner = ct.CliRunner()
+    output_default = tmp_path / "default"
+    output_bounded = tmp_path / "bounded"
+
+    for output, flags in [
+        (output_default, []),
+        (output_bounded, ["--max-memory", "20M"]),
+    ]:
+        result = runner.invoke(
+            command,
+            ["convert", input_path, str(output), *flags],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0, result.output
+
+    default = zarr.open_group(output_default, mode="r")
+    bounded = zarr.open_group(output_bounded, mode="r")
+    assert set(default.array_keys()) == set(bounded.array_keys())
+    for name in default.array_keys():
+        np.testing.assert_array_equal(default[name][:], bounded[name][:])
+
+    result = runner.invoke(
+        command, ["convert", input_path, str(tmp_path / "invalid"), "-M", "invalid"]
+    )
+    assert result.exit_code != 0
+    assert "Failed to parse" in str(result.exception)
+
+
+@pytest.mark.parametrize(
     "cmd",
     [
         main.bio2zarr,

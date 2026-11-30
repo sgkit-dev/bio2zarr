@@ -595,6 +595,7 @@ vcf2zarr_main.add_command(dencode_finalise)
 @verbose
 @variants_chunk_size
 @samples_chunk_size
+@max_memory
 @zarr_format
 def convert_plink(
     in_path,
@@ -605,6 +606,7 @@ def convert_plink(
     progress,
     variants_chunk_size,
     samples_chunk_size,
+    max_memory,
     zarr_format,
 ):
     """
@@ -621,6 +623,7 @@ def convert_plink(
         worker_processes=worker_processes,
         samples_chunk_size=samples_chunk_size,
         variants_chunk_size=variants_chunk_size,
+        max_memory=max_memory,
         zarr_format=zarr_format,
     )
 
@@ -932,6 +935,7 @@ def zipzarr(src, dest, unzip, keep, force, verbose, progress):
 @progress
 @worker_processes
 @force
+@max_memory
 @zarr_format
 @core.requires_optional_dependency("tskit", "tskit")
 def convert_tskit(
@@ -945,6 +949,7 @@ def convert_tskit(
     progress,
     worker_processes,
     force,
+    max_memory,
     zarr_format,
 ):
     setup_logging(verbose)
@@ -966,6 +971,7 @@ def convert_tskit(
         samples_chunk_size=samples_chunk_size,
         worker_processes=worker_processes,
         show_progress=progress,
+        max_memory=max_memory,
         zarr_format=zarr_format,
     )
 

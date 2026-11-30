@@ -312,6 +312,7 @@ def convert(
     worker_processes=core.DEFAULT_WORKER_PROCESSES,
     show_progress=False,
     zarr_format=None,
+    max_memory=None,
 ):
     """
     Convert a PLINK fileset to VCF Zarr format.
@@ -347,6 +348,9 @@ def convert(
         means use the main process only.
     show_progress : bool
         If True, display a progress bar during conversion.
+    max_memory : int, str, or None
+        Approximate memory budget for encoding, in bytes or a size such as
+        "10G". The default uses the common VCF Zarr encoder budget.
     zarr_format : int, optional
         Zarr format version of output (default: 2, or value of
         BIO2ZARR_DEFAULT_ZARR_FORMAT env var)
@@ -368,6 +372,7 @@ def convert(
         mode=mode,
         worker_processes=worker_processes,
         show_progress=show_progress,
+        max_memory=max_memory,
         zarr_format=zarr_format,
         force=force,
     )

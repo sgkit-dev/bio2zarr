@@ -618,6 +618,7 @@ def encode(
     mode="r",
     worker_processes=core.DEFAULT_WORKER_PROCESSES,
     show_progress=False,
+    max_memory=None,
     zarr_format=None,
     writer_class=None,
     force=False,
@@ -644,6 +645,9 @@ def encode(
         Number of worker processes for parallel encoding.
     show_progress : bool
         If True, display a progress bar.
+    max_memory : int, str, or None
+        Approximate memory budget for encoding, in bytes or a size such as
+        "10G". If None, use the default encoder budget.
     zarr_format : int, optional
         Zarr format version of output (default: 2, or value of
         BIO2ZARR_DEFAULT_ZARR_FORMAT env var)
@@ -673,6 +677,7 @@ def encode(
         vzw.encode_all_partitions(
             worker_processes=worker_processes,
             show_progress=show_progress,
+            max_memory=max_memory,
         )
         vzw.finalise(show_progress)
         vzw.create_index()
