@@ -16,6 +16,34 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+@pytest.mark.parametrize("state", ["empty", "in_progress", "missing_header"])
+def test_missing_icf_files(tmp_path, state):
+    path = tmp_path / "test.icf"
+    inputs = ["tests/data/vcf/sample.vcf.gz"]
+    if state == "in_progress":
+        vcf_mod.explode_init(path, inputs, worker_processes=0)
+        missing, action = "metadata.json", "dexplode-finalise"
+    elif state == "missing_header":
+        vcf_mod.explode(path, inputs, worker_processes=0)
+        (path / "header.txt").unlink()
+        missing, action = "header.txt", "vcf2zarr explode"
+    else:
+        path.mkdir()
+        missing, action = "metadata.json", "vcf2zarr explode"
+
+    with pytest.raises(FileNotFoundError) as error:
+        vcf_mod.IntermediateColumnarFormat(path)
+    assert str(path) in str(error.value)
+    assert missing in str(error.value)
+    assert action in str(error.value)
+    assert isinstance(error.value, vcf_mod.IcfMissingFileError)
+    assert isinstance(error.value.__cause__, FileNotFoundError)
+
+    if state == "in_progress":
+        with pytest.raises(vcf_mod.IcfMissingFileError, match="dexplode-finalise"):
+            vcf_mod.inspect(path)
+
+
 class TestSmallExample:
     data_path = "tests/data/vcf/sample.vcf.gz"
 
