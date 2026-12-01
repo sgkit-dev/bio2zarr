@@ -235,15 +235,9 @@ rm -fR sample-dist.icf
 vcf2zarr dexplode-init sample.vcf.gz sample-dist.icf -n 5 -Q
 ```
 
-Here we asked ``dexplode-init`` to set up an ICF store in which the data 
-is split into 5 partitions. The number of partitions determines the level
-of parallelism, so we would usually set this to the number of 
-parallel jobs we would like to use. The output of ``dexplode-init`` is 
-important though, as it tells us the **actual** number of partitions that 
-we have (partitioning is based on the VCF indexes, which have a limited
-granularity). You should be careful to use this value in your scripts 
-(the format is designed to be machine readable using e.g. ``cut`` and 
-``grep``).  In this case there are only 3 possible partitions.
+Here we requested 5 partitions. The output of ``dexplode-init`` reports
+the **actual** number as ``num_partitions``. Use that value when dispatching
+jobs. In this example, the VCF index allows only 3 partitions.
 
 
 Once ``dexplode-init`` is done and we know how many partitions we have,
@@ -256,24 +250,95 @@ vcf2zarr dexplode-partition sample-dist.icf 1
 vcf2zarr dexplode-partition sample-dist.icf 2
 ```
 
-This is not how it would be done in practise of course: you would 
-use your cluster scheduler of choice to dispatch these operations.
-:::{todo}
-Document how to do this conveniently over some popular schedulers.
-:::
+To run these commands in parallel, use one of the
+{ref}`scheduler examples<sec-vcf2zarr-schedulers>` below.
 
-:::{tip}
-Use the ``--one-based`` argument in cases in which it's more convenient
-to index the partitions from 1 to n, rather than 0 to n - 1.
-:::
-
-Finally we need to call 
-{ref}`dexplode-finalise<cmd-vcf2zarr-dexplode-finalise>`:
+Run {ref}`dexplode-finalise<cmd-vcf2zarr-dexplode-finalise>` after all explode
+partitions have completed successfully.
 ```{code-cell}
 vcf2zarr dexplode-finalise sample-dist.icf
 ```
 
-:::{todo}
-Document the process for dencode, noting the information output about 
-memory requirements.
-:::
+Use {ref}`dencode-init<cmd-vcf2zarr-dencode-init>` to initialise the Zarr store.
+
+```bash
+vcf2zarr dencode-init sample-dist.icf sample-dist.vcz -n 5 --variants-chunk-size 3
+```
+
+Use the ``num_partitions`` reported by ``dencode-init`` to dispatch
+{ref}`dencode-partition<cmd-vcf2zarr-dencode-partition>` jobs. The encode count
+depends on the number of variant chunks and can differ from the explode count.
+``dencode-init`` also reports a rough lower bound on memory per partition.
+Run {ref}`dencode-finalise<cmd-vcf2zarr-dencode-finalise>` after all encode jobs
+have completed successfully.
+
+```bash
+vcf2zarr dencode-finalise sample-dist.vcz
+```
+
+(sec-vcf2zarr-schedulers)=
+### Scheduling partition jobs
+
+After initialising a stage, set ``partitions`` to the ``num_partitions``
+reported for that stage. In the explode example, the ICF store has three
+partitions.
+
+```bash
+partitions=3
+command=dexplode-partition
+store=sample-dist.icf
+```
+
+For encode, use the Zarr store and the partition count from ``dencode-init``.
+
+```bash
+partitions=3
+command=dencode-partition
+store=sample-dist.vcz
+```
+
+Use one of the following dispatch methods per stage. For cluster jobs,
+submit from a shared working directory with the input and output paths
+accessible to all workers and ``vcf2zarr`` on their ``PATH``.
+
+#### xargs
+
+This command runs partition IDs from 0 through ``partitions - 1`` with up to
+two processes on one machine.
+
+```bash
+seq 0 "$((partitions - 1))" | xargs -n 1 -P 2 vcf2zarr "$command" "$store"
+```
+
+For ordinary single-machine conversions, ``explode`` and ``encode`` provide
+parallelism through their ``--worker-processes`` option.
+
+#### LSF
+
+Save the following as ``vcf2zarr-lsf.sh``. The ``--one-based`` option maps
+``LSB_JOBINDEX=1`` to the first partition. See the
+[LSF job array documentation](https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=administration-job-arrays).
+
+```bash
+#!/usr/bin/env bash
+vcf2zarr "$1" "$2" "$LSB_JOBINDEX" --one-based
+```
+
+```bash
+bsub -J "vcf2zarr[1-$partitions]" bash vcf2zarr-lsf.sh "$command" "$store"
+```
+
+#### Slurm
+
+Save the following as ``vcf2zarr-slurm.sh``. The array starts at zero, so
+the script passes the job's array index directly as the partition ID. See the
+[Slurm job array documentation](https://slurm.schedmd.com/job_array.html).
+
+```bash
+#!/usr/bin/env bash
+vcf2zarr "$1" "$2" "$SLURM_ARRAY_TASK_ID"
+```
+
+```bash
+sbatch --array="0-$((partitions - 1))" vcf2zarr-slurm.sh "$command" "$store"
+```

@@ -91,7 +91,7 @@ The format may change between versions of `bio2zarr`.
 Both ``explode`` and ``encode`` can be performed in parallel
 across cores on a single machine (via the ``--worker-processes`` argument)
 or distributed across a cluster by the three-part ``init``, ``partition``
-and ``finalise`` commands.
+and ``finalise`` commands. See the {ref}`sec-vcf2zarr-schedulers` in the tutorial.
 
 ## Local alleles
 
