@@ -12,6 +12,9 @@ This will convert the PLINK fileset with the given path prefix
 (i.e. the shared prefix of the .bed, .bim, and .fam files)
 to VCF Zarr stored at ``vcz_path``.
 
+```{include} ../_includes/chunk-sizing.md.inc
+```
+
 ## API reference
 
 ```{eval-rst}
