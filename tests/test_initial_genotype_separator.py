@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from bio2zarr import vcf, vcf_utils
+from bio2zarr import vcf, vcf_utils, vcz_verification
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32", reason="VCF support requires cyvcf2"
@@ -28,6 +28,8 @@ def test_initial_genotype_separator(tmp_path):
                 raise
             pytest.skip("The installed HTSlib does not parse the VCF 4.4 syntax")
 
-    root = vcf.convert([path], tmp_path / "out.zarr", worker_processes=0)
+    zarr_path = tmp_path / "out.zarr"
+    root = vcf.convert([path], zarr_path, worker_processes=0)
     assert root["call_genotype"][:].tolist() == [[[0, 1], [1, 0]], [[1, -2], [0, 0]]]
     assert root["call_genotype_phased"][:].tolist() == [[False, True], [False, False]]
+    vcz_verification.verify(path, zarr_path)

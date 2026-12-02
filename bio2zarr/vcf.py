@@ -1477,16 +1477,7 @@ class IntermediateColumnarFormatWriter:
                     if has_gt:
                         val = None
                         if "GT" in variant.FORMAT and variant.genotype is not None:
-                            val = variant.genotype.array()
-                            alleles = val[:, :-1]
-                            if alleles.shape[1] > 1 and np.all(
-                                alleles[:, -1] == constants.INT_FILL
-                            ):
-                                # HTSlib may allocate an extra column for a VCF 4.4
-                                # leading phase separator. Exclude columns that do
-                                # not correspond to an allele in any sample.
-                                used = np.any(alleles != constants.INT_FILL, axis=0)
-                                val = np.column_stack((alleles[:, used], val[:, -1]))
+                            val = vcf_utils.trim_genotype_padding(variant.genotype.array())
                         tcw.append("FORMAT/GT", val)
                     for field in format_fields:
                         val = variant.format(field.name)
