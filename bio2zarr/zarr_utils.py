@@ -99,14 +99,14 @@ def open_zarr_append(store, zarr_format):
 def open_vcf_zarr(path):
     """Open a VCF Zarr store at ``path``, returning the root group.
 
-    ``path`` may be a directory store or a ``.zip`` archive. Raises
+    ``path`` may be a directory store or a ZIP archive. Raises
     ``ValueError`` if the path does not hold a VCF Zarr store.
     """
     path = pathlib.Path(path)
     store = path
-    if path.suffix == ".zip":
-        store = zarr.storage.ZipStore(path, mode="r")
     try:
+        if path.is_file() and (path.suffix == ".zip" or zipfile.is_zipfile(path)):
+            store = zarr.storage.ZipStore(path, mode="r")
         root = zarr.open(store, mode="r")
     except (OSError, zipfile.BadZipFile) as e:
         raise ValueError(f"Not in VcfZarr format: {path}") from e

@@ -260,7 +260,7 @@ class TestWithMocks:
         assert f"Do you want to overwrite {zarr_path}" in result.stdout
         assert len(result.stderr) == 0
         mocked.assert_called_once_with(
-            str(icf_path), str(zarr_path), **DEFAULT_ENCODE_ARGS
+            str(icf_path), str(zarr_path), **{**DEFAULT_ENCODE_ARGS, "force": True}
         )
 
     @pytest.mark.parametrize("force_arg", ["-f", "--force"])
@@ -300,7 +300,7 @@ class TestWithMocks:
         mocked.assert_called_once_with(
             str(icf_path),
             str(zarr_path),
-            **DEFAULT_ENCODE_ARGS,
+            **{**DEFAULT_ENCODE_ARGS, "force": True},
         )
 
     @mock.patch("bio2zarr.vcf.explode")
@@ -699,7 +699,7 @@ class TestWithMocks:
         assert f"Do you want to overwrite {zarr_path}" in result.stdout
         assert len(result.stderr) == 0
         mocked.assert_called_once_with(
-            (self.vcf_path,), str(zarr_path), **DEFAULT_CONVERT_ARGS
+            (self.vcf_path,), str(zarr_path), **{**DEFAULT_CONVERT_ARGS, "force": True}
         )
 
     @pytest.mark.parametrize(("progress", "flag"), [(True, "-P"), (False, "-Q")])
@@ -1509,3 +1509,38 @@ class TestZipZarr:
         assert result.exit_code != 0
         assert "does not end in .zip" in result.stderr
         assert bin_path.exists()
+
+
+@pytest.mark.skipif(IS_WINDOWS, reason="VCF support requires cyvcf2")
+@pytest.mark.parametrize("command", ["convert", "encode"])
+@pytest.mark.parametrize(
+    ("name", "option"),
+    [("archive", "--zip"), ("directory.zip", "--no-zip")],
+)
+def test_vcf_zip_override_output_is_inspectable(tmp_path, command, name, option):
+    source = tmp_path / "synthetic.vcf"
+    source.write_text(
+        "##fileformat=VCFv4.3\n"
+        "##contig=<ID=synthetic,length=100>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "synthetic\t7\t.\tA\tG\t30\tPASS\t.\n"
+    )
+    result = tmp_path / name
+    runner = ct.CliRunner()
+    if command == "encode":
+        icf_path = tmp_path / "intermediate.icf"
+        exploded = runner.invoke(
+            cli.vcf2zarr_main, ["explode", str(source), str(icf_path), "-p0", "-Q"]
+        )
+        assert exploded.exit_code == 0, exploded.output
+        source = icf_path
+
+    converted = runner.invoke(
+        cli.vcf2zarr_main, [command, str(source), str(result), option, "-p0", "-Q"]
+    )
+    assert converted.exit_code == 0, converted.output
+    assert result.is_file() is (option == "--zip")
+
+    inspected = runner.invoke(cli.vcf2zarr_main, ["inspect", str(result)])
+    assert inspected.exit_code == 0, inspected.output
+    assert "variant_position" in inspected.output

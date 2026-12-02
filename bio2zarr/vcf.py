@@ -1716,8 +1716,8 @@ def convert(
         Zarr format version of output (default: 2, or value of
         BIO2ZARR_DEFAULT_ZARR_FORMAT env var)
     zip_output : bool, optional
-        True writes a read-only ZIP store, False writes a directory store,
-        and None chooses by the output path's ``.zip`` suffix.
+        For a filesystem output path, True writes a read-only ZIP store,
+        False writes a directory store, and None chooses by the ``.zip`` suffix.
 
     Returns
     -------
