@@ -19,8 +19,10 @@ root = v2z.convert([vcf_path], "output.vcz.zip")
 ```
 
 The returned Zarr group is opened read-only by default. Pass `mode="r+"`
-if you need to update its arrays. Leave `worker_processes=0` to run in the
-current process, or pass a positive number to encode in worker processes.
+to update arrays in a directory or an in-memory group. Zip archives remain
+read-only. Leave `worker_processes=0` to run in the current process, or pass
+a positive number to use worker processes for both decomposing the input VCF
+and encoding the output Zarr.
 
 ```{include} ../_includes/chunk-sizing.md.inc
 ```
