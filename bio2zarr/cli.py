@@ -191,7 +191,7 @@ def setup_logging(verbosity):
     coloredlogs.install(level=level)
 
 
-def check_overwrite_dir(path, force):
+def check_overwrite_dir(path, force, *, remove=True):
     path = pathlib.Path(path)
     if path.exists():
         if not force:
@@ -199,7 +199,18 @@ def check_overwrite_dir(path, force):
                 f"Do you want to overwrite {path}? (use --force to skip this check)",
                 abort=True,
             )
-        core.remove_path(path)
+        if remove:
+            core.remove_path(path)
+        return True
+    return force
+
+
+zip_output = click.option(
+    "--zip/--no-zip",
+    "zip_output",
+    default=None,
+    help="Write a ZIP archive or a directory. Defaults to ZIP for .zip paths.",
+)
 
 
 def check_partitions(num_partitions):
@@ -386,6 +397,7 @@ def mkschema(icf_path, variants_chunk_size, samples_chunk_size, local_alleles, p
 @progress
 @worker_processes
 @zarr_format
+@zip_output
 def encode(
     icf_path,
     zarr_path,
@@ -399,12 +411,13 @@ def encode(
     progress,
     worker_processes,
     zarr_format,
+    zip_output,
 ):
     """
     Convert intermediate columnar format to VCF Zarr.
     """
     setup_logging(verbose)
-    check_overwrite_dir(zarr_path, force)
+    force = check_overwrite_dir(zarr_path, force, remove=False)
     vcf_mod.encode(
         icf_path,
         zarr_path,
@@ -416,6 +429,8 @@ def encode(
         max_memory=max_memory,
         show_progress=progress,
         zarr_format=zarr_format,
+        force=force,
+        zip_output=zip_output,
     )
 
 
@@ -518,6 +533,7 @@ def dencode_finalise(zarr_path, verbose, progress):
 @local_alleles
 @ploidy
 @zarr_format
+@zip_output
 def convert_vcf(
     vcfs,
     zarr_path,
@@ -530,12 +546,13 @@ def convert_vcf(
     local_alleles,
     ploidy,
     zarr_format,
+    zip_output,
 ):
     """
     Convert input VCF(s) directly to VCF Zarr (not recommended for large files).
     """
     setup_logging(verbose)
-    check_overwrite_dir(zarr_path, force)
+    force = check_overwrite_dir(zarr_path, force, remove=False)
     vcf_mod.convert(
         vcfs,
         zarr_path,
@@ -546,6 +563,8 @@ def convert_vcf(
         local_alleles=local_alleles,
         ploidy=ploidy,
         zarr_format=zarr_format,
+        force=force,
+        zip_output=zip_output,
     )
 
 

@@ -574,38 +574,62 @@ class ZarrWriteResult:
 
 
 @contextlib.contextmanager
-def open_zarr(zarr_path, mode="r", force=False):
+def open_zarr(
+    zarr_path, mode="r", force=False, *, zip_output=None, show_progress=False
+):
     """Context manager that resolves zarr_path to a working directory path.
 
     Yields a ZarrWriteResult whose ``dir`` field is the directory to write to.
     On exit, ``root`` is set to the final zarr group opened with the given mode.
 
     - zarr_path is None: uses temp dir, root is a MemoryStore-backed group
-    - zarr_path ends with .zip: strips suffix, root is a ZipStore-backed group
+    - zip_output is True: root is a ZipStore-backed group
     - otherwise: uses path directly, root is a directory-backed group
+    - zip_output is None: infer archive output from the .zip suffix
 
     If zarr_path already exists, raise a ValueError, unless force is True, in
     which case the existing file or directory is removed.
     """
-    if zarr_path is not None:
-        path = pathlib.Path(zarr_path)
-        if path.exists() or path.is_symlink():
-            if not force:
-                raise ValueError("Zarr path already exists")
-            core.remove_path(path)
     if zarr_path is None:
+        if zip_output:
+            raise ValueError("An output path is required for a zip archive")
         with tempfile.TemporaryDirectory(prefix="bio2zarr_") as tmp:
             result = ZarrWriteResult(dir=pathlib.Path(tmp) / "zarr")
             yield result
             result.root = zarr_utils.dir_to_memory_store(result.dir, mode=mode)
-    elif pathlib.Path(zarr_path).suffix == ".zip":
-        result = ZarrWriteResult(dir=pathlib.Path(zarr_path).with_suffix(""))
-        yield result
-        zarr_utils.zip_zarr(result.dir, zarr_path)
-        shutil.rmtree(result.dir)
-        result.root = zarr.open(zarr.storage.ZipStore(zarr_path, mode="r"), mode=mode)
+        return
+
+    path = pathlib.Path(zarr_path)
+    exists = path.exists() or path.is_symlink()
+    if exists and not force:
+        raise ValueError("Zarr path already exists")
+    if zip_output is None:
+        zip_output = path.suffix == ".zip"
+
+    if zip_output:
+        if mode != "r":
+            raise ValueError("Zip archive output requires read-only mode")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".bio2zarr-", dir=path.parent) as tmp:
+            work_path = pathlib.Path(tmp)
+            result = ZarrWriteResult(dir=work_path / "zarr")
+            yield result
+            archive = work_path / "output.zip"
+            zarr_utils.zip_zarr(result.dir, archive, show_progress=show_progress)
+            if force:
+                if path.is_dir() and not path.is_symlink():
+                    core.remove_path(path)
+                archive.replace(path)
+            else:
+                try:
+                    os.link(archive, path)
+                except FileExistsError as e:
+                    raise ValueError("Zarr path already exists") from e
+        result.root = zarr.open(zarr.storage.ZipStore(path, mode="r"), mode=mode)
     else:
-        result = ZarrWriteResult(dir=pathlib.Path(zarr_path))
+        if exists:
+            core.remove_path(path)
+        result = ZarrWriteResult(dir=path)
         yield result
         result.root = zarr.open(result.dir, mode=mode)
 
@@ -660,7 +684,9 @@ def encode(
         The root group of the Zarr store containing the encoded data.
     """
     source_type = type(source_format)
-    with open_zarr(zarr_path, mode=mode, force=force) as zr:
+    with open_zarr(
+        zarr_path, mode=mode, force=force, show_progress=show_progress
+    ) as zr:
         writer_class = VcfZarrWriter if writer_class is None else writer_class
         vzw = writer_class(source_type, zr.dir, zarr_format=zarr_format)
         # Rough heuristic to split work up enough to keep utilisation high

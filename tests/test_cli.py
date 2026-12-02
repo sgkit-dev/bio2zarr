@@ -41,6 +41,8 @@ DEFAULT_ENCODE_ARGS = dict(
     max_memory=None,
     show_progress=True,
     zarr_format=None,
+    force=False,
+    zip_output=None,
 )
 
 DEFAULT_DENCODE_INIT_ARGS = dict(
@@ -72,6 +74,8 @@ DEFAULT_CONVERT_ARGS = dict(
     local_alleles=False,
     ploidy=None,
     zarr_format=None,
+    force=False,
+    zip_output=None,
 )
 
 DEFAULT_TSKIT_CONVERT_ARGS = dict(
