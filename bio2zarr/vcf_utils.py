@@ -22,10 +22,12 @@ TABIX_LINEAR_INDEX_INTERVAL_SIZE = 1 << 14  # 16kb interval size
 
 
 def trim_genotype_padding(genotypes):
-    """Remove extra allele columns that HTSlib may allocate for a leading phase separator."""
+    """Remove extra allele columns allocated for a leading phase separator."""
     alleles = genotypes[:, :-1]
-    if alleles.shape[0] and alleles.shape[1] > 1 and np.all(
-        alleles[:, -1] == constants.INT_FILL
+    if (
+        alleles.shape[0]
+        and alleles.shape[1] > 1
+        and np.all(alleles[:, -1] == constants.INT_FILL)
     ):
         used = np.any(alleles != constants.INT_FILL, axis=0)
         used[0] = True
