@@ -1477,7 +1477,9 @@ class IntermediateColumnarFormatWriter:
                     if has_gt:
                         val = None
                         if "GT" in variant.FORMAT and variant.genotype is not None:
-                            val = variant.genotype.array()
+                            val = vcf_utils.trim_genotype_padding(
+                                variant.genotype.array()
+                            )
                         tcw.append("FORMAT/GT", val)
                     for field in format_fields:
                         val = variant.format(field.name)

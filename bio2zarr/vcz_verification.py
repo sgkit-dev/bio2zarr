@@ -6,7 +6,7 @@ import zarr
 from bio2zarr import core
 from bio2zarr.zarr_utils import first_dim_iter
 
-from . import constants
+from . import constants, vcf_utils
 
 
 def float_int_view(a):
@@ -251,7 +251,7 @@ def verify(vcf_path, zarr_path, show_progress=False):
                 pass
             assert val is None
         else:
-            gt = row.genotype.array()
+            gt = vcf_utils.trim_genotype_padding(row.genotype.array())
             gt_zarr = next(call_genotype)
             gt_vcf = gt[:, :-1]
             # NOTE cyvcf2 remaps genotypes automatically

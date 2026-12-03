@@ -12,13 +12,27 @@ from typing import IO, Any
 import humanfriendly
 import numpy as np
 
-from bio2zarr import core
+from bio2zarr import constants, core
 
 logger = logging.getLogger(__name__)
 
 CSI_EXTENSION = ".csi"
 TABIX_EXTENSION = ".tbi"
 TABIX_LINEAR_INDEX_INTERVAL_SIZE = 1 << 14  # 16kb interval size
+
+
+def trim_genotype_padding(genotypes):
+    """Remove extra allele columns allocated for a leading phase separator."""
+    alleles = genotypes[:, :-1]
+    if (
+        alleles.shape[0]
+        and alleles.shape[1] > 1
+        and np.all(alleles[:, -1] == constants.INT_FILL)
+    ):
+        used = np.any(alleles != constants.INT_FILL, axis=0)
+        used[0] = True
+        return np.column_stack((alleles[:, used], genotypes[:, -1]))
+    return genotypes
 
 
 def ceildiv(a: int, b: int) -> int:
