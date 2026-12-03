@@ -30,6 +30,8 @@ model_mapping = ts.map_to_vcf_model(
 root = ts2z.convert(ts, vcz_path, model_mapping=model_mapping)
 ```
 
+```{include} ../_includes/chunk-sizing.md.inc
+```
 
 ## API reference
 
