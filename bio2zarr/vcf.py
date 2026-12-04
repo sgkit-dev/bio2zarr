@@ -922,15 +922,33 @@ def convert_local_allele_field_types(fields, schema_instance):
     return [*fields, la]
 
 
+class IcfMissingFileError(FileNotFoundError):
+    """A required file is absent from an Intermediate Columnar Format directory."""
+
+
 class IntermediateColumnarFormat(vcz.Source):
     def __init__(self, path):
         self._path = pathlib.Path(path)
-        # TODO raise a more informative error here telling people this
-        # directory is either a WIP or the wrong format.
-        with open(self.path / "metadata.json") as f:
-            self.metadata = IcfMetadata.fromdict(json.load(f))
-        with open(self.path / "header.txt") as f:
-            self.vcf_header = f.read()
+        try:
+            with open(self.path / "metadata.json") as f:
+                self.metadata = IcfMetadata.fromdict(json.load(f))
+            with open(self.path / "header.txt") as f:
+                self.vcf_header = f.read()
+        except FileNotFoundError as error:
+            filename = pathlib.Path(error.filename).name
+            message = f"Missing {filename} in the ICF directory {self.path}."
+            if (
+                filename == "metadata.json"
+                and (self.path / "wip" / "metadata.json").is_file()
+            ):
+                message += (
+                    " If a distributed explode is in progress, complete all "
+                    "dexplode-partition tasks and run vcf2zarr dexplode-finalise. "
+                    "Otherwise, rerun vcf2zarr explode into a new output directory."
+                )
+            else:
+                message += " Run vcf2zarr explode into a new output directory."
+            raise IcfMissingFileError(error.errno, message, error.filename) from error
         self.compressor = numcodecs.get_codec(self.metadata.compressor)
         self.fields = {}
         partition_num_records = [
@@ -1629,7 +1647,13 @@ def inspect(path):
     path = pathlib.Path(path)
     if not path.exists():
         raise ValueError(f"Path not found: {path}")
-    if path.is_dir() and (path / "metadata.json").exists():
+    if path.is_dir() and (
+        (path / "metadata.json").exists()
+        or (
+            (path / "header.txt").is_file()
+            and (path / "wip" / "metadata.json").is_file()
+        )
+    ):
         obj = IntermediateColumnarFormat(path)
     else:
         try:
