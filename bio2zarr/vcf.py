@@ -1672,6 +1672,7 @@ def convert(
     show_progress=False,
     icf_path=None,
     zarr_format=None,
+    zip_output=None,
 ):
     """
     Convert VCF file(s) to VCF Zarr format.
@@ -1685,9 +1686,7 @@ def convert(
 
         - **None**: write to a temporary directory and return an in-memory
           :class:`zarr.storage.MemoryStore`-backed group.
-        - **Ends with .zip**: write to a directory, then package as a zip
-          archive readable via :class:`zarr.storage.ZipStore`. The
-          intermediate directory is removed.
+        - **Ends with .zip**: package as a zip archive by default.
         - **Otherwise**: write directly to the given directory path.
     mode : str
         Mode in which the returned :class:`zarr.Group` is opened.
@@ -1716,6 +1715,9 @@ def convert(
     zarr_format : int, optional
         Zarr format version of output (default: 2, or value of
         BIO2ZARR_DEFAULT_ZARR_FORMAT env var)
+    zip_output : bool, optional
+        For a filesystem output path, True writes a read-only ZIP store,
+        False writes a directory store, and None chooses by the ``.zip`` suffix.
 
     Returns
     -------
@@ -1748,6 +1750,7 @@ def convert(
             local_alleles=local_alleles,
             ploidy=ploidy,
             force=force,
+            zip_output=zip_output,
         )
 
 
@@ -1772,8 +1775,16 @@ def encode(
     mode="r",
     zarr_format=None,
     force=False,
+    *,
+    zip_output=None,
 ):
-    with vcz.open_zarr(zarr_path, mode=mode, force=force) as zr:
+    with vcz.open_zarr(
+        zarr_path,
+        mode=mode,
+        force=force,
+        zip_output=zip_output,
+        show_progress=show_progress,
+    ) as zr:
         # Rough heuristic to split work up enough to keep utilisation high
         target_num_partitions = max(1, worker_processes * 4)
         encode_init(

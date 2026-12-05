@@ -1119,13 +1119,58 @@ class TestOpenZarr:
 
     def test_zip_path(self, tmp_path):
         zip_path = tmp_path / "store.zip"
+        sibling = tmp_path / "store"
+        sibling.mkdir()
         with vcz.open_zarr(zip_path) as zr:
-            assert zr.dir == tmp_path / "store"
+            assert zr.dir != sibling
             _create_test_zarr(zr.dir)
         assert zip_path.exists()
+        assert sibling.is_dir()
         assert not zr.dir.exists()
         assert isinstance(zr.root.store, zarr.storage.ZipStore)
         nt.assert_array_equal(zr.root["data"][:], [1, 2, 3])
+
+    @pytest.mark.parametrize("existing", [False, True])
+    def test_zip_failure_leaves_no_partial_archive(
+        self, tmp_path, monkeypatch, existing
+    ):
+        path = tmp_path / "store.zip"
+        if existing:
+            path.write_bytes(b"original")
+
+        def fail_pack(directory, archive, *, show_progress):
+            assert directory.exists()
+            assert show_progress
+            archive.write_bytes(b"partial")
+            raise RuntimeError("packing failed")
+
+        monkeypatch.setattr(zarr_utils, "zip_zarr", fail_pack)
+        with pytest.raises(RuntimeError, match="packing failed"):  # noqa PT012
+            with vcz.open_zarr(path, force=existing, show_progress=True) as zr:
+                _create_test_zarr(zr.dir)
+        assert list(tmp_path.iterdir()) == ([path] if existing else [])
+        if existing:
+            assert path.read_bytes() == b"original"
+
+    def test_zip_existing_output_requires_force(self, tmp_path):
+        path = tmp_path / "store.zip"
+        path.touch()
+        with pytest.raises(ValueError, match="already exists"):  # noqa PT012
+            with vcz.open_zarr(path):
+                pytest.fail("Existing output was accepted")
+        with vcz.open_zarr(path, force=True) as zr:
+            _create_test_zarr(zr.dir)
+        nt.assert_array_equal(zr.root["data"][:], [1, 2, 3])
+
+    def test_zip_encoding_failure_preserves_existing_archive(self, tmp_path):
+        path = tmp_path / "store.zip"
+        path.write_bytes(b"original")
+        with pytest.raises(RuntimeError, match="encoding failed"):  # noqa PT012
+            with vcz.open_zarr(path, force=True) as zr:
+                _create_test_zarr(zr.dir)
+                raise RuntimeError("encoding failed")
+        assert path.read_bytes() == b"original"
+        assert list(tmp_path.iterdir()) == [path]
 
     def test_none_path(self):
         with vcz.open_zarr(None) as zr:
@@ -1145,3 +1190,33 @@ class TestOpenZarr:
         with vcz.open_zarr(zarr_path, mode="r+") as zr:
             _create_test_zarr(zr.dir)
         assert not zr.root.read_only
+
+
+@pytest.mark.parametrize("suffix", ["", ".zip"])
+@pytest.mark.parametrize("zip_output", [None, True, False])
+@pytest.mark.parametrize("operation", ["encode", "convert"])
+def test_vcf_zip_override(tmp_path, suffix, zip_output, operation):
+    vcf_path = tmp_path / "toy.vcf"
+    vcf_path.write_text(
+        "##fileformat=VCFv4.3\n"
+        "##contig=<ID=synthetic,length=100>\n"
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "synthetic\t7\t.\tA\tG\t30\tPASS\t.\n"
+    )
+    path = tmp_path / f"output{suffix}"
+    if operation == "encode":
+        icf = tmp_path / "toy.icf"
+        vcf_mod.explode(icf, [vcf_path], worker_processes=0)
+        root = vcf_mod.encode(icf, path, zip_output=zip_output, worker_processes=0)
+    else:
+        root = vcf_mod.convert(
+            [vcf_path], path, zip_output=zip_output, worker_processes=0
+        )
+    is_zip = suffix == ".zip" if zip_output is None else zip_output
+    assert path.is_file() is is_zip
+    assert isinstance(root.store, zarr.storage.ZipStore) is is_zip
+    expected = vcf_mod.convert([vcf_path], worker_processes=0)
+    assert set(root.array_keys()) == set(expected.array_keys())
+    for name in expected.array_keys():
+        nt.assert_array_equal(root[name][:], expected[name][:])
+    root.store.close()
